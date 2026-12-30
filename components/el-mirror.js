@@ -107,7 +107,7 @@ class MirrorElement extends HTMLElement {
     }
     if (this.targetEl?.isEqualNode(targetEl)) {
       console.info(
-        `Target already previously connected to mirror. ${targetId}`
+        `Target already previously connected to mirror. ${targetId}`,
       );
       return;
     }
@@ -172,14 +172,14 @@ class MirrorElement extends HTMLElement {
         return;
       }
       const descendantClasses = this.getAttribute(
-        MirrorElement.attrs.REFLECTION_CLASSES
+        MirrorElement.attrs.REFLECTION_CLASSES,
       );
       const descendantStyles = this.getAttribute(
-        MirrorElement.attrs.REFLECTION_STYLES
+        MirrorElement.attrs.REFLECTION_STYLES,
       );
 
       const previousReflectionEl = this._root.querySelector(
-        `[reflection-id=${this.reflectionId}]`
+        `[reflection-id=${this.reflectionId}]`,
       );
       if (previousReflectionEl) {
         this._root.removeChild(previousReflectionEl);
@@ -212,7 +212,7 @@ class MirrorElement extends HTMLElement {
           original.addEventListener("scroll", matchReflectionScroll);
           // trigger initial update after element has been added to parent
           matchReflectionScroll();
-        }
+        },
       );
       // @ts-expect-error reflection is always an element
       updateAttributes(reflectedNode, { "reflection-id": this.reflectionId });
@@ -252,7 +252,7 @@ const EVENT_TYPES = Object.freeze(
     "mousemove",
     "mouseup",
     "scroll",
-  ])
+  ]),
 );
 
 /**
@@ -425,12 +425,14 @@ const USER_ACTION_PSEUDO_CLASS_LIST = Object.freeze([
  */
 function withCustomerUserActionPseudoClassSelector(cssSelector) {
   const userActionPseudoClassesRegex = new RegExp(
-    USER_ACTION_PSEUDO_CLASS_LIST.map(userActionAsPseudoClassSelector).join("|")
+    USER_ACTION_PSEUDO_CLASS_LIST.map(userActionAsPseudoClassSelector).join(
+      "|",
+    ),
   );
 
   return cssSelector.replace(
     userActionPseudoClassesRegex,
-    (cls) => `.${asCustomPseudoClass(cls.substring(1))}`
+    (cls) => `.${asCustomPseudoClass(cls.substring(1))}`,
   );
 }
 
@@ -490,7 +492,7 @@ function getAllStyleRules() {
           // console.warn("No css rules in sheet", sheet);
           return "";
         }
-      })
+      }),
     )
     .filter(Boolean)
     .sort();
@@ -514,7 +516,7 @@ function cloneNode(node, into, onElement) {
   const clonedElement = document.createElement(element.tagName);
   into?.appendChild(clonedElement);
   element.childNodes.forEach((childNode) =>
-    cloneNode(childNode, clonedElement, onElement)
+    cloneNode(childNode, clonedElement, onElement),
   );
   onElement(element, clonedElement);
   return clonedElement;
