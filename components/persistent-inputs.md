@@ -11,7 +11,7 @@ Automatically persist HTML form input values to `localStorage` and restore them 
 ## Example
 
 ```html
-<script src="persistent-inputs.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/iamogbz/oh-my-wcs@main/components/persistent-inputs.js"></script>
 
 <persistent-inputs></persistent-inputs>
 

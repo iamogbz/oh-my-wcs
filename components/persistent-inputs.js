@@ -1,6 +1,9 @@
 class PersistentInputs extends HTMLElement {
   static NAME = "persistent-inputs";
 
+  /** Interval for detecting programmatic input changes (milliseconds). */
+  static SYNC_INTERVAL = 500;
+
   static EVENTS = {
     /** Fired when the inputs have been restored from localStorage */
     RESTORED: "restored",
@@ -23,6 +26,9 @@ class PersistentInputs extends HTMLElement {
     this.storageKey = PersistentInputs.NAME;
     this.observer = null;
     this.loadHandler = null;
+    this.syncInterval = null;
+    /** @type {string | null} */
+    this.lastSaved = null;
     this.restored = false;
     this.active = false;
 
@@ -57,6 +63,8 @@ class PersistentInputs extends HTMLElement {
       this.storageKey = newValue || PersistentInputs.NAME;
 
       this.restored = false;
+      this.lastSaved = null;
+
       this.start();
       return;
     }
@@ -93,7 +101,17 @@ class PersistentInputs extends HTMLElement {
       subtree: true,
     });
 
+    // Periodically detect programmatic value changes.
+    this.syncInterval = setInterval(() => {
+      this.save();
+    }, PersistentInputs.SYNC_INTERVAL);
+
     // Restore only after the page has completely loaded.
+    if (this.restored) {
+      this.restoreNewInputs();
+      return;
+    }
+
     if (document.readyState === "complete") {
       this.restore();
     } else {
@@ -117,13 +135,17 @@ class PersistentInputs extends HTMLElement {
     this.observer?.disconnect();
     this.observer = null;
 
+    if (this.syncInterval !== null) {
+      clearInterval(this.syncInterval);
+      this.syncInterval = null;
+    }
+
     if (this.loadHandler) {
       window.removeEventListener("load", this.loadHandler);
       this.loadHandler = null;
     }
   }
 
-  /** @returns {Array<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>} */
   getInputs() {
     return Array.from(document.querySelectorAll("input, textarea, select"))
       .filter(
@@ -170,8 +192,6 @@ class PersistentInputs extends HTMLElement {
       return `custom:${element.dataset.persistId}`;
     }
 
-    if (element.id) return `id:${element.id}`;
-
     // Radio buttons share one identifier per group.
     if (
       element instanceof HTMLInputElement &&
@@ -180,6 +200,8 @@ class PersistentInputs extends HTMLElement {
     ) {
       return this.getRadioGroupIdentifier(element);
     }
+
+    if (element.id) return `id:${element.id}`;
 
     if (element.name) {
       const elements = this.getInputs().filter(
@@ -251,33 +273,54 @@ class PersistentInputs extends HTMLElement {
     element.value = `${value ?? ""}`;
   }
 
+  /**
+   * Generate a serializable snapshot of all current inputs.
+   */
+  getData() {
+    /** @type {Record<string, string[] | string | boolean | null>} */
+    const data = Object.create(null);
+
+    this.getInputs().forEach((element) => {
+      const key = this.getIdentifier(element);
+
+      if (
+        element instanceof HTMLInputElement &&
+        element.type === "radio" &&
+        element.name
+      ) {
+        // Store the selected value once per radio group.
+        if (!(key in data) || element.checked) {
+          data[key] = element.checked ? element.value : (data[key] ?? null);
+        }
+
+        return;
+      }
+
+      data[key] = this.getValue(element);
+    });
+
+    return data;
+  }
+
+  /**
+   * Serialize current input values.
+   */
+  serialize() {
+    return JSON.stringify(this.getData());
+  }
+
   save() {
     if (!this.restored || !this.active) return;
 
     try {
-      /** @type {Record<string, string[] | string | boolean | null>} */
-      const data = Object.create(null);
+      const serialized = this.serialize();
 
-      this.getInputs().forEach((element) => {
-        const key = this.getIdentifier(element);
+      // Avoid unnecessary localStorage writes.
+      if (serialized === this.lastSaved) return;
 
-        if (
-          element instanceof HTMLInputElement &&
-          element.type === "radio" &&
-          element.name
-        ) {
-          // Store the selected value once per radio group.
-          if (!(key in data) || element.checked) {
-            data[key] = element.checked ? element.value : (data[key] ?? null);
-          }
+      localStorage.setItem(this.storageKey, serialized);
 
-          return;
-        }
-
-        data[key] = this.getValue(element);
-      });
-
-      localStorage.setItem(this.storageKey, JSON.stringify(data));
+      this.lastSaved = serialized;
     } catch (error) {
       console.error(`${PersistentInputs.NAME}: Save failed`, error);
     }
@@ -307,6 +350,7 @@ class PersistentInputs extends HTMLElement {
       });
 
       this.restored = true;
+      this.lastSaved = this.serialize();
 
       this.dispatchEvent(
         new CustomEvent(PersistentInputs.EVENTS.RESTORED, {
@@ -317,6 +361,7 @@ class PersistentInputs extends HTMLElement {
     } catch (error) {
       console.error(`${PersistentInputs.NAME}: Restore failed`, error);
       this.restored = true;
+      this.lastSaved = null;
     }
   }
 
@@ -358,6 +403,9 @@ class PersistentInputs extends HTMLElement {
 
   clear() {
     localStorage.removeItem(this.storageKey);
+
+    // Prevent the synchronization interval from recreating cleared data.
+    this.lastSaved = this.serialize();
   }
 }
 
