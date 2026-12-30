@@ -146,6 +146,7 @@ class PersistentInputs extends HTMLElement {
     }
   }
 
+  /** @returns {Array<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>} */
   getInputs() {
     return Array.from(document.querySelectorAll("input, textarea, select"))
       .filter(

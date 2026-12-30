@@ -15,6 +15,7 @@ Automatically persist HTML form input values to `localStorage` and restore them 
 
 <persistent-inputs></persistent-inputs>
 
+<!-- name attribute is required for input to be persisted -->
 <input type="text" name="username" />
 <input type="email" name="email" />
 
